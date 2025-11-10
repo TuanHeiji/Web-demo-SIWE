@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Web3 Login Demo</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #0a0a0a;
+      color: white;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+    }
+    button {
+      background-color: orangered;
+      border: none;
+      color: white;
+      padding: 12px 20px;
+      margin: 10px;
+      font-size: 16px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+    button:hover {
+      background-color: #ff6347;
+    }
+    pre {
+      background: #111;
+      padding: 15px;
+      border-radius: 10px;
+      width: 400px;
+      text-align: left;
+    }
+  </style>
+</head>
+<body>
+  <h2>Web3.0 Login with MetaMask Wallet</h2>
+  <button id="connect-button">Connect Wallet</button>
+  <button id="login-button">Sign-In with Wallet</button>
+  <pre id="output">{ Connect your wallet... }</pre>
+
+  <script>
+    const connectBtn = document.getElementById("connect-button");
+    const loginBtn = document.getElementById("login-button");
+    const output = document.getElementById("output");
+
+    let currentAccount = null;
+
+    // Kết nối ví MetaMask
+    connectBtn.addEventListener("click", async () => {
+      if (typeof window.ethereum === "undefined") {
+        alert("MetaMask chưa được cài!");
+        return;
+      }
+
+      try {
+        const accounts = await ethereum.request({ method: "eth_requestAccounts" });
+        currentAccount = accounts[0];
+        const balanceWei = await ethereum.request({
+          method: "eth_getBalance",
+          params: [currentAccount, "latest"],
+        });
+        const balanceEth = parseFloat(parseInt(balanceWei, 16) / 1e18).toFixed(4);
+
+        output.textContent = JSON.stringify(
+          { address: currentAccount, balance: `${balanceEth} ETH` },
+          null,
+          2
+        );
+      } catch (err) {
+        console.error(err);
+        output.textContent = "Lỗi khi kết nối ví.";
+      }
+    });
+
+    // Đăng nhập bằng ví (ký message)
+    loginBtn.addEventListener("click", async () => {
+      if (!currentAccount) {
+        alert("Vui lòng kết nối ví trước!");
+        return;
+      }
+
+      try {
+        const resNonce = await fetch("http://localhost:3000/nonce");
+        const { nonce } = await resNonce.json();
+        const message = `Sign this message to log in: ${nonce}`;
+
+        const signature = await ethereum.request({
+          method: "personal_sign",
+          params: [message, currentAccount],
+        });
+
+        const resVerify = await fetch("http://localhost:3000/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ address: currentAccount, signature, nonce }),
+        });
+
+        const data = await resVerify.json();
+        output.textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        console.error(err);
+        output.textContent = "Lỗi khi đăng nhập ví.";
+      }
+    });
+  </script>
+</body>
+</html>
